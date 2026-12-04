@@ -110,7 +110,62 @@
       if (v && !shortsAd()) { try { v.muted = false; v.play(); } catch (e) {} }
     }, 900);
   }
+  // Кнопка поверх Shorts «Авто»: когда включена, после конца шорта листаем на следующий.
+  // Шорты зациклены (ended не приходит), поэтому ловим и ended, и перескок времени с конца на начало.
+  var AUTO_KEY = 'cleanweb_shorts_auto';
+  var autoOn = false;
+  try { autoOn = localStorage.getItem(AUTO_KEY) === '1'; } catch (e) {}
+  var autoBtn = null, autoLastT = 0, autoLastUrl = '', autoNextAt = 0;
+  function paintAuto() {
+    autoBtn.textContent = autoOn ? '⏬ Авто: вкл' : '⏬ Авто: выкл';
+    autoBtn.style.background = autoOn ? 'rgba(0,137,123,.92)' : 'rgba(0,0,0,.55)';
+  }
+  function ensureAutoBtn(onShorts) {
+    if (!autoBtn) {
+      autoBtn = document.createElement('button');
+      autoBtn.style.cssText = 'position:fixed;right:12px;top:60px;z-index:2147483647;padding:8px 14px;border:0;' +
+        'border-radius:18px;color:#fff;font:600 13px Roboto,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.45)';
+      autoBtn.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        autoOn = !autoOn;
+        try { localStorage.setItem(AUTO_KEY, autoOn ? '1' : '0'); } catch (x) {}
+        paintAuto();
+      }, true);
+      paintAuto();
+    }
+    if (onShorts && !autoBtn.isConnected) document.documentElement.appendChild(autoBtn);
+    autoBtn.style.display = onShorts ? '' : 'none';
+  }
+  function activeShortVideo() {
+    var vids = document.querySelectorAll('shorts-video video, video');
+    for (var i = 0; i < vids.length; i++) if (!vids[i].paused && visibleInView(vids[i])) return vids[i];
+    for (var j = 0; j < vids.length; j++) if (visibleInView(vids[j])) return vids[j];
+    return null;
+  }
+  function nextShort() {
+    var ev = { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, which: 40, bubbles: true, cancelable: true };
+    document.dispatchEvent(new KeyboardEvent('keydown', ev));
+    document.dispatchEvent(new KeyboardEvent('keyup', ev));
+  }
+  function autoScroll() {
+    var onShorts = location.pathname.indexOf('/shorts') === 0;
+    ensureAutoBtn(onShorts);
+    if (location.href !== autoLastUrl) { autoLastUrl = location.href; autoLastT = 0; }
+    if (!onShorts || !autoOn || Date.now() < autoNextAt) return;
+    var v = activeShortVideo();
+    if (!v || !isFinite(v.duration) || v.duration < 1) return;
+    var t = v.currentTime;
+    var looped = autoLastT > v.duration - 1 && t < 0.6;
+    if (v.ended || looped || t >= v.duration - 0.15) {
+      autoNextAt = Date.now() + 1500;
+      autoLastT = 0;
+      nextShort();
+      return;
+    }
+    autoLastT = t;
+  }
   setInterval(tick, 250);
   setInterval(skipSponsor, 500);
   setInterval(skipShortsAd, 400);
+  setInterval(autoScroll, 200);
 })();
