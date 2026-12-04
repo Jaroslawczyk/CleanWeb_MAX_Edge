@@ -22,9 +22,16 @@
             android:name=".YouTubeActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
             android:exported="true"
-            android:label="YouTube без рекламы"
+            android:icon="@drawable/ic_tube"
+            android:label="CleanTube"
             android:launchMode="singleTask"
+            android:taskAffinity="com.cleanweb.max.tube"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <!-- отдельный значок на рабочем столе: открывает видеосайт сразу, как обычное приложение -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

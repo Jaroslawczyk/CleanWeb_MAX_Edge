@@ -30,7 +30,7 @@ class MainActivity : Activity() {
         toggle = Button(this).apply { textSize = 18f; setOnClickListener { onToggle() } }
         update = Button(this).apply { text = "Обновить списки рекламы"; setOnClickListener { onUpdate() } }
         val youtube = Button(this).apply {
-            text = "▶ YouTube без рекламы"
+            text = "▶ Открыть CleanTube"
             textSize = 18f
             setOnClickListener { startActivity(Intent(this@MainActivity, YouTubeActivity::class.java)) }
         }
