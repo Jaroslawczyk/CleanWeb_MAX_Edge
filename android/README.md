@@ -1,4 +1,11 @@
-# CleanWeb DNS (Android)
+# CleanWeb DNS и CleanTube (Android)
+
+Два приложения в одном Gradle-проекте:
+- `app/` — **CleanWeb DNS** (`CleanWebDNS.apk`): блокировка рекламы во всех приложениях + автонажатие «Пропустить»;
+- `tube/` — **CleanTube** (`CleanTube.apk`): YouTube без рекламы, Shorts, скачивание MP3/MP4;
+- `common/` — общий список рекламных доменов.
+
+## CleanWeb DNS
 
 Блокировщик рекламы и трекеров для **всех браузеров и приложений** на Android.
 Работает как локальный VPN, через который идут только DNS-запросы: рекламные домены
@@ -43,6 +50,6 @@ $env:JAVA_HOME="$env:USERPROFILE\.jdks\openjdk-25.0.2"; $env:TMP='C:\gtmp'; $env
 cd C:\cwmax; .\gradlew.bat assembleDebug
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk` (подписан debug-ключом, ставится на любой телефон
+APK: `app/build/outputs/apk/debug/app-debug.apk` и `tube/build/outputs/apk/debug/tube-debug.apk` (подписан debug-ключом, ставится на любой телефон
 при разрешённой установке из неизвестных источников). Установка в эмулятор:
 `adb install -r app\build\outputs\apk\debug\app-debug.apk`.

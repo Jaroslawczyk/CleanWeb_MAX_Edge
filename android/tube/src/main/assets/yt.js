@@ -133,14 +133,14 @@
   try { autoOn = localStorage.getItem(AUTO_KEY) === '1'; } catch (e) {}
   var autoBtn = null, autoLastT = 0, autoLastUrl = '', autoNextAt = 0;
   function paintAuto() {
-    autoBtn.textContent = autoOn ? '⏬ Авто: вкл' : '⏬ Авто: выкл';
+    autoBtn.textContent = autoOn ? '⏬ Авто' : '⏬ Авто: выкл';
     autoBtn.style.background = autoOn ? 'rgba(0,137,123,.92)' : 'rgba(0,0,0,.55)';
   }
   function ensureAutoBtn(onShorts) {
     if (!autoBtn) {
       autoBtn = document.createElement('button');
-      autoBtn.style.cssText = 'position:fixed;right:12px;top:60px;z-index:2147483647;padding:8px 14px;border:0;' +
-        'border-radius:18px;color:#fff;font:600 13px Roboto,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.45)';
+      autoBtn.style.cssText = 'position:fixed;right:10px;top:58px;z-index:2147483647;padding:4px 9px;border:0;' +
+        'border-radius:12px;color:#fff;font:600 11px/14px Roboto,Arial,sans-serif;opacity:.9;box-shadow:0 1px 4px rgba(0,0,0,.4)';
       autoBtn.addEventListener('click', function (e) {
         e.preventDefault(); e.stopPropagation();
         autoOn = !autoOn;
@@ -199,15 +199,15 @@
       dlBtn = document.createElement('button');
       dlBtn.textContent = '⬇';
       dlBtn.title = 'Скачать';
-      dlBtn.style.cssText = 'position:fixed;right:12px;z-index:2147483647;width:40px;height:40px;border:0;border-radius:20px;' +
-        'background:rgba(0,0,0,.6);color:#fff;font:700 20px Roboto,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.45);padding:0';
+      dlBtn.style.cssText = 'position:fixed;right:10px;z-index:2147483647;width:28px;height:28px;border:0;border-radius:14px;' +
+        'background:rgba(0,0,0,.55);color:#fff;font:700 14px/28px Roboto,Arial,sans-serif;opacity:.9;box-shadow:0 1px 4px rgba(0,0,0,.4);padding:0';
       dlBtn.addEventListener('click', function (e) {
         e.preventDefault(); e.stopPropagation();
         try { window.CleanWebAndroid.download(location.href); } catch (x) {}
       }, true);
     }
     // в Shorts — под кнопкой «Авто», на странице видео — у верхнего края плеера
-    dlBtn.style.top = p.indexOf('/shorts/') === 0 ? '108px' : '60px';
+    dlBtn.style.top = p.indexOf('/shorts/') === 0 ? '86px' : '58px';
     if (show && !dlBtn.isConnected) document.documentElement.appendChild(dlBtn);
     dlBtn.style.display = show ? '' : 'none';
   }

@@ -32,7 +32,12 @@ class MainActivity : Activity() {
         val youtube = Button(this).apply {
             text = "▶ Открыть CleanTube"
             textSize = 18f
-            setOnClickListener { startActivity(Intent(this@MainActivity, YouTubeActivity::class.java)) }
+            setOnClickListener {
+                // CleanTube теперь отдельное приложение
+                val launch = packageManager.getLaunchIntentForPackage("com.cleanweb.tube")
+                if (launch != null) startActivity(launch)
+                else android.widget.Toast.makeText(this@MainActivity, "Установите приложение CleanTube (CleanTube.apk)", android.widget.Toast.LENGTH_LONG).show()
+            }
         }
         skip = Button(this).apply {
             setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -44,8 +49,8 @@ class MainActivity : Activity() {
             text = "Блокирует рекламу и трекеры во всех браузерах и приложениях через локальный VPN (DNS-фильтр). " +
                 "Трафик никуда не отправляется. Чтобы включалось само: Настройки → Сеть → VPN → CleanWeb DNS → «Постоянный VPN». " +
                 "В Chrome отключите «Безопасный DNS», иначе он обходит фильтр.\n\n" +
-                "Реклама YouTube идёт с тех же серверов, что и видео, поэтому DNS её не блокирует. Смотрите YouTube через кнопку " +
-                "«YouTube без рекламы» (или «Поделиться» → CleanWeb в приложении YouTube) — там реклама проматывается сама. " +
+                "Реклама YouTube идёт с тех же серверов, что и видео, поэтому DNS её не блокирует. Смотрите YouTube в отдельном " +
+                "приложении CleanTube (или «Поделиться» → CleanTube в приложении YouTube) — там реклама проматывается сама. " +
                 "В Chrome и других браузерах может помочь только автонажатие «Пропустить»: включите " +
                 "«Автопропуск рекламы YouTube»: Спец. возможности → Установленные приложения → CleanWeb → Вкл. " +
                 "Если переключатель серый: Настройки → Приложения → CleanWeb DNS → ⋮ → «Разрешить ограниченные настройки». " +

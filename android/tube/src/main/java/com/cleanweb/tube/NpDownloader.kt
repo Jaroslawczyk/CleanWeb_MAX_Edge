@@ -1,4 +1,4 @@
-package com.cleanweb.max
+package com.cleanweb.tube
 
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request

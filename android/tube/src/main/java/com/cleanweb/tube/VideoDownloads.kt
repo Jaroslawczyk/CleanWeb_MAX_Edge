@@ -1,4 +1,4 @@
-package com.cleanweb.max
+package com.cleanweb.tube
 
 import android.content.ContentValues
 import android.content.Context

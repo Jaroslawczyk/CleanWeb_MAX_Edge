@@ -1,4 +1,4 @@
-package com.cleanweb.max
+package com.cleanweb.tube
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -26,6 +26,7 @@ import android.widget.Toast
 import android.app.AlertDialog
 import android.graphics.Color
 import android.view.Gravity
+import com.cleanweb.max.Blocklist
 import java.io.ByteArrayInputStream
 
 /**
@@ -33,7 +34,7 @@ import java.io.ByteArrayInputStream
  * жмёт «Пропустить», убирает рекламные блоки) + блокировка рекламных доменов из Blocklist.
  * В чужой браузер (Chrome) свой скрипт вставить нельзя — поэтому отдельный просмотрщик.
  */
-class YouTubeActivity : Activity() {
+class TubeActivity : Activity() {
 
     private lateinit var web: WebView
     private lateinit var root: FrameLayout

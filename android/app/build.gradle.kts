@@ -1,4 +1,4 @@
-﻿plugins {
+plugins {
     id("com.android.application")
 }
 
@@ -8,10 +8,10 @@ android {
 
     defaultConfig {
         applicationId = "com.cleanweb.max.dns"
-        minSdk = 26
+        minSdk = 24
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.6.0"
+        versionCode = 11
+        versionName = "0.7.0"
     }
 
     buildTypes {
@@ -29,8 +29,5 @@ android {
 }
 
 dependencies {
-    // ссылки на потоки YouTube (GPL-3.0, как и приложение NewPipe)
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
-    // кодировщик MP3 (Java-порт LAME, LGPL)
-    implementation("de.sciss:jump3r:1.0.5")
+    implementation(project(":common"))
 }

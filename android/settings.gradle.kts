@@ -14,4 +14,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "CleanWebMaxAndroid"
-include(":app")
+include(":app", ":tube", ":common")
