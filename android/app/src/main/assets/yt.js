@@ -70,6 +70,47 @@
       if (b - a < 900 && v.currentTime >= a && v.currentTime < b - 0.1 && b <= v.duration + 2) { v.currentTime = b + 0.05; break; }
     }
   }
+  // Shorts: рекламный ролик в ленте помечен «Реклама»/«Sponsored» (или рекламным элементом YouTube) —
+  // глушим его и листаем дальше той же стрелкой вниз, что и пользователь.
+  var AD_LABEL = /^(Реклама|Sponsored|Reklama|Sponsorowane|Anzeige|Ad|Спонсор\w*)$/i;
+  var AD_NODES = 'ad-badge-view-model, ytm-ad-slot-renderer, ad-slot-renderer, [class*="AdBadge" i], [class*="ad-badge" i], ' +
+    '[class*="shortsAd" i], [class*="reels-ad" i], [class*="ReelsAd" i], ytm-promoted-sparkles-web-renderer';
+  var shortsLast = 0;
+  function visibleInView(e) {
+    var r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+  }
+  function shortsAd() {
+    if (location.pathname.indexOf('/shorts') !== 0) return;
+    var page = document.querySelector('shorts-page') || document.body;
+    var nodes = page.querySelectorAll(AD_NODES);
+    for (var i = 0; i < nodes.length; i++) if (visibleInView(nodes[i])) return true;
+    var leaves = page.querySelectorAll('span, div, p, a');
+    for (var j = 0, n = 0; j < leaves.length && n < 3000; j++, n++) {
+      var e = leaves[j];
+      if (e.children.length) continue;
+      var t = (e.textContent || '').trim();
+      if (t.length < 2 || t.length > 14 || !AD_LABEL.test(t)) continue;
+      if (visibleInView(e)) return true;
+    }
+    return false;
+  }
+  function skipShortsAd() {
+    var now = Date.now();
+    if (now - shortsLast < 1200 || !shortsAd()) return;
+    shortsLast = now;
+    var vids = document.querySelectorAll('video');
+    for (var i = 0; i < vids.length; i++) { try { vids[i].muted = true; vids[i].pause(); } catch (e) {} }
+    var ev = { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, which: 40, bubbles: true, cancelable: true };
+    document.dispatchEvent(new KeyboardEvent('keydown', ev));
+    document.dispatchEvent(new KeyboardEvent('keyup', ev));
+    // следующий обычный шорт снова со звуком
+    setTimeout(function () {
+      var v = document.querySelector('shorts-video video, video');
+      if (v && !shortsAd()) { try { v.muted = false; v.play(); } catch (e) {} }
+    }, 900);
+  }
   setInterval(tick, 250);
   setInterval(skipSponsor, 500);
+  setInterval(skipShortsAd, 400);
 })();
