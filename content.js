@@ -136,6 +136,21 @@
   // видеореклама внутри плеера (xHamster xplayer и похожие): прячем рекламный слой, ролик рекламы проматываем
   function skipPlayerAds() {
     // только сам рекламный слой: широкие селекторы (preroll/player-ads) цепляли корень плеера с классом-состоянием и прятали всё видео
+    // xHamster: реклама играет в том же <video id="xplayer__video">, пока у корня плеера есть класс xplayer-ads
+    for (const root of document.querySelectorAll('.xplayer.xplayer-ads')) {
+      const v = root.querySelector('video');
+      if (!v) continue;
+      try { v.muted = true; v.playbackRate = 16; } catch (_) {}
+      const d = v.duration;
+      if (Number.isFinite(d) && d > 0.5 && v.currentTime < d - 0.3) { try { v.currentTime = d - 0.1; } catch (_) {} }
+      if (v.paused && !root.classList.contains('xplayer-ads-loading')) { try { v.play()?.catch(() => {}); } catch (_) {} }
+      for (const b of root.querySelectorAll('[class*="skip" i]')) { try { b.click(); } catch (_) {} }
+    }
+    // после рекламы возвращаем звук и скорость основному видео
+    for (const root of document.querySelectorAll('.xplayer:not(.xplayer-ads)')) {
+      const v = root.querySelector('video');
+      if (v && v.playbackRate === 16) { try { v.playbackRate = 1; v.muted = false; } catch (_) {} }
+    }
     const blocks = [...document.querySelectorAll('.xplayer-ads-block, [class*="ads-block" i]')].filter(b => !b.querySelector('video') && !b.matches('[class*="xplayer" i]:not([class*="ads" i])'));
     if (!blocks.length) return;
     for (const blk of blocks) {
@@ -452,7 +467,7 @@
   }
   function scan(root=document) {
     if (!enabled) return;
-    enableStyle(); siteSpecific(root); if (!IS_YT) { textAdHeuristics(root); autoAgeGate(); autoCookieReject(); camAdHeuristics(); } handleYouTube();
+    enableStyle(); siteSpecific(root); if (!IS_YT) { textAdHeuristics(root); autoAgeGate(); autoCookieReject(); camAdHeuristics(); skipPlayerAds(); } handleYouTube();
   }
   function scheduleScan(root=document) {
     if (scheduled) return; scheduled = true;
