@@ -356,9 +356,27 @@
     }
   }
 
+  // окна «Только для взрослых»: автоматически жмём «Мне есть 18»
+  const AGE_PAGE_RE = /(18 ?(лет|years|\+)|только для взрослых|для совершеннолетних|adults? only|age verification|verify (your )?age|подтверд\w* (свой |ваш )?возраст|over 18|pełnoletn|18 lat)/i;
+  const AGE_YES_RE = /(мне (уже )?(есть|больше|исполнилось) 18|мне 18|я старше 18|i('| a)?m (over |at least )?18|i am (over |at least )?18|i am an adult|i('| a)?m an adult|(yes|да),? (i am|мне|я)|i am of legal age|mam (ukończone )?18|jestem pełnoletni|enter (the )?site|войти на сайт|открыть сайт|^\s*(enter|войти|да|yes|wejdź)\s*$)/i;
+  const AGE_NO_RE = /(нет 18|еще нет|ещё нет|покинуть|выйти|leave|exit|under 18|not 18|i('| a)?m not|младше|nie mam)/i;
+  let ageClicks = 0, ageLast = 0;
+  function autoAgeGate() {
+    if (ageClicks >= 4 || !document.body) return;
+    const now = Date.now(); if (now - ageLast < 700) return; ageLast = now;
+    if (!AGE_PAGE_RE.test((document.body.innerText || '').slice(0, 6000))) return;
+    for (const b of document.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"], .btn, [class*="button"]')) {
+      const t = ((b.innerText || b.value || '') + ' ' + (b.getAttribute('aria-label') || '')).trim().slice(0, 80);
+      if (!t || !AGE_YES_RE.test(t) || AGE_NO_RE.test(t)) continue;
+      if (!b.getClientRects().length) continue;
+      ageClicks++;
+      try { b.click(); } catch (_) {}
+      return;
+    }
+  }
   function scan(root=document) {
     if (!enabled) return;
-    enableStyle(); siteSpecific(root); if (!IS_YT) textAdHeuristics(root); handleYouTube();
+    enableStyle(); siteSpecific(root); if (!IS_YT) { textAdHeuristics(root); autoAgeGate(); } handleYouTube();
   }
   function scheduleScan(root=document) {
     if (scheduled) return; scheduled = true;
