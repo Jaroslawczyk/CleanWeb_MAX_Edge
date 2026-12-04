@@ -254,12 +254,18 @@
     if (adShowing && video) {
       if (!youtubeAdState) youtubeAdState = {rate:video.playbackRate||1, muted:video.muted, volume:video.volume};
       try { video.muted = true; } catch (_) {}
-      // проматываем рекламу: ускорение + переход в конец ролика рекламы
+      // проматываем рекламу ускорением x16 (15 с ≈ 1 с). Без прыжка в конец: при прыжке YouTube не получает
+      // пинги просмотра четвертей рекламы и через раз показывает стену «блокировщик рекламы».
+      // Прыгаем в конец только если реклама не идёт (зависла) дольше 2 с.
       try { if (video.playbackRate < 16) video.playbackRate = 16; } catch (_) {}
       const d = video.duration;
-      if (Number.isFinite(d) && d > 0.5 && video.currentTime < d - 0.3) {
+      if (!youtubeAdState.since) youtubeAdState.since = Date.now();
+      if (video.paused && !video.ended) { try { video.play()?.catch(() => {}); } catch (_) {} }
+      if (Number.isFinite(d) && d > 0.5 && video.currentTime < d - 0.3 && Date.now() - youtubeAdState.since > 2000 && video.currentTime === youtubeAdState.lastT) {
         try { video.currentTime = d - 0.1; } catch (_) {}
-      } else if (Number.isFinite(d) && d > 0.5 && video.paused && !video.ended) {
+      }
+      youtubeAdState.lastT = video.currentTime;
+      if (Number.isFinite(d) && d > 0.5 && video.paused && !video.ended) {
         // реклама встала на паузу у самого конца — запускаем, чтобы пришло событие ended
         try { video.play()?.catch(() => {}); } catch (_) {}
       }
@@ -267,6 +273,31 @@
       if (video && Number.isFinite(video.duration) && video.duration > 0) ytMainDuration = video.duration;
       restoreYoutubeVideo(video);
       skipSponsor(video);
+      skipAdChapter(player, video);
+    }
+  }
+
+  // встроенная реклама в самом видео: глава «Реклама»/«Sponsor» или метка YouTube «Реклама» в панели плеера.
+  // Границы глав берём из ширины сегментов полосы прокрутки (ширина пропорциональна длительности).
+  const AD_CHAPTER_RE = /^\s*(реклама|рекламная интеграция|спонсор\w*|интеграция|sponsor\w*|ad|ads|advertisement|paid promotion|reklama)\b/i;
+  let ytChapterSkipAt = 0;
+  function skipAdChapter(player, video) {
+    if (!sponsorEnabled || !player || !video || !(video.duration > 0) || Date.now() - ytChapterSkipAt < 1500) return;
+    const title = (player.querySelector('.ytp-chapter-title-content')?.textContent || '').trim();
+    if (!AD_CHAPTER_RE.test(title)) return;
+    const parts = [...player.querySelectorAll('.ytp-chapters-container .ytp-chapter-hover-container')];
+    const widths = parts.map(p => p.getBoundingClientRect().width || parseFloat(p.style.width) || 0);
+    const total = widths.reduce((a, b) => a + b, 0);
+    if (parts.length < 2 || total <= 0) return;
+    const t = video.currentTime; let acc = 0;
+    for (const w of widths) {
+      const end = (acc + w) / total * video.duration; acc += w;
+      if (t < end - 0.3) {
+        if (end - t > 900) return; // не прыгаем на огромные куски — вероятно ошибка разметки
+        ytChapterSkipAt = Date.now();
+        try { video.currentTime = Math.min(end + 0.2, video.duration - 0.1); } catch (_) {}
+        return;
+      }
     }
   }
 
