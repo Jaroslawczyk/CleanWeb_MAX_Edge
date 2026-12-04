@@ -153,6 +153,17 @@
   let ytLastKill = 0;
   let ytLastSkipClick = 0;
   let ytWatch = {t: -1, since: 0};
+  let ytMainTime = 0;
+  // перезагрузка с сохранением позиции: без t= видео после рекламы начиналось с нуля
+  function ytReloadAtPosition() {
+    let t = Math.floor(ytMainTime);
+    if (!t) { try { t = +(sessionStorage.getItem('cw_pos_' + getVideoId()) || 0); } catch (_) {} }
+    try {
+      const u = new URL(location.href);
+      if (t > 1) u.searchParams.set('t', t + 's');
+      location.replace(u.href);
+    } catch (_) { location.reload(); }
+  }
   // костыль: реклама/видео «залипли» (узел googlevideo не резолвится) — перезагружаем страницу, YouTube выберет другой узел
   function ytStallWatchdog(video, adShowing) {
     if (!video) return;
@@ -165,9 +176,9 @@
     try { n = +(sessionStorage.getItem(key) || 0); } catch (_) {}
     if (n >= 2) return;
     try { sessionStorage.setItem(key, String(n + 1)); } catch (_) {}
-    location.reload();
+    ytReloadAtPosition();
   }
-  addEventListener('yt-navigate-start', () => { ytMainDuration = 0; youtubeAdState = null; }, true);
+  addEventListener('yt-navigate-start', () => { ytMainDuration = 0; ytMainTime = 0; youtubeAdState = null; }, true);
   addEventListener('yt-navigate-finish', () => { ytMainDuration = 0; }, true);
   let ytBlockedSince = 0;
   const WALL_RE = /(блокировщик\w* рекламы нарушают|ad blockers? violate|Ad blockers? are not allowed|Условия использования YouTube)/i;
@@ -276,7 +287,7 @@
         if (stuck > 4000) {
           let n = 0; const key = 'cw_reload_' + getVideoId();
           try { n = +(sessionStorage.getItem(key) || 0); } catch (_) {}
-          if (n < 2) { try { sessionStorage.setItem(key, String(n + 1)); } catch (_) {} youtubeAdState.endSince = Date.now() + 1e9; location.reload(); }
+          if (n < 2) { try { sessionStorage.setItem(key, String(n + 1)); } catch (_) {} youtubeAdState.endSince = Date.now() + 1e9; ytReloadAtPosition(); }
         }
       }
       if (Number.isFinite(d) && d > 0.5 && video.paused && !video.ended) {
@@ -285,6 +296,13 @@
       }
     } else {
       if (video && Number.isFinite(video.duration) && video.duration > 0) ytMainDuration = video.duration;
+      if (video && video.currentTime > 1 && !youtubeAdState) { ytMainTime = video.currentTime; try { sessionStorage.setItem('cw_pos_' + getVideoId(), String(Math.floor(ytMainTime))); } catch (_) {} }
+      if (youtubeAdState && video) {
+        // только что закончилась реклама: если видео откатилось в начало — возвращаем на сохранённое место
+        let saved = ytMainTime;
+        if (!saved) { try { saved = +(sessionStorage.getItem('cw_pos_' + getVideoId()) || 0); } catch (_) {} }
+        if (saved > 5 && video.currentTime < 3) { try { video.currentTime = saved; } catch (_) {} }
+      }
       restoreYoutubeVideo(video);
       skipSponsor(video);
       skipAdChapter(player, video);
