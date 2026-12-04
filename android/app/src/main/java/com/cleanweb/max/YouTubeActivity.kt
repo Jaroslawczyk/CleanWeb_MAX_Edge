@@ -21,6 +21,11 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.TextView
+import android.widget.Toast
+import android.app.AlertDialog
+import android.graphics.Color
+import android.view.Gravity
 import java.io.ByteArrayInputStream
 
 /**
@@ -59,6 +64,8 @@ class YouTubeActivity : Activity() {
                 if (playing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
+            @JavascriptInterface
+            fun download(url: String) = runOnUiThread { askDownload(url) }
         }, "CleanWebAndroid")
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
@@ -88,6 +95,50 @@ class YouTubeActivity : Activity() {
             override fun onHideCustomView() = exitFullscreen()
         }
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(startUrl(intent))
+    }
+
+    @Volatile private var downloading = false
+    private val status by lazy {
+        TextView(this).apply {
+            setBackgroundColor(Color.argb(220, 0, 105, 92)); setTextColor(Color.WHITE)
+            textSize = 14f; gravity = Gravity.CENTER
+            val p = (10 * resources.displayMetrics.density).toInt(); setPadding(p, p, p, p)
+            visibility = View.GONE
+            root.addView(this, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        }
+    }
+
+    /** Кнопка «⬇» на странице: получаем форматы и даём выбрать MP3 или MP4 нужного качества. */
+    private fun askDownload(url: String) {
+        if (downloading) { Toast.makeText(this, "Уже скачивается, дождитесь окончания", Toast.LENGTH_SHORT).show(); return }
+        val wait = AlertDialog.Builder(this).setMessage("Получаю форматы…").setCancelable(true).show()
+        Thread {
+            val res = runCatching { VideoDownloads.options(url) }
+            runOnUiThread {
+                wait.dismiss()
+                val opts = res.getOrElse { Toast.makeText(this, "Не удалось получить видео: ${it.message}", Toast.LENGTH_LONG).show(); return@runOnUiThread }
+                if (opts.choices.isEmpty()) { Toast.makeText(this, "Нет доступных форматов", Toast.LENGTH_LONG).show(); return@runOnUiThread }
+                AlertDialog.Builder(this)
+                    .setTitle("Скачать: ${opts.title.take(60)}")
+                    .setItems(opts.choices.map { it.label }.toTypedArray()) { _, i -> startDownload(opts.title, opts.choices[i]) }
+                    .setNegativeButton("Отмена", null)
+                    .show()
+            }
+        }.start()
+    }
+
+    private fun startDownload(title: String, c: VideoDownloads.Choice) {
+        downloading = true
+        status.text = "Подготовка…"; status.visibility = View.VISIBLE
+        Thread {
+            val res = runCatching { VideoDownloads.download(applicationContext, title, c) { msg -> runOnUiThread { status.text = msg } } }
+            runOnUiThread {
+                downloading = false
+                status.visibility = View.GONE
+                val msg = res.fold({ "Готово: $it" }, { "Ошибка скачивания: ${it.message}" })
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+        }.start()
     }
 
     private fun exitFullscreen() {
@@ -142,7 +193,8 @@ class YouTubeActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        web.loadUrl(startUrl(intent))
+        // повторный запуск значком (без ссылки) не должен сбрасывать открытое видео на главную
+        if (intent.dataString != null || intent.hasExtra(Intent.EXTRA_TEXT)) web.loadUrl(startUrl(intent))
     }
 
     /** Ссылка из «Открыть с помощью» или «Поделиться» из приложения YouTube. */

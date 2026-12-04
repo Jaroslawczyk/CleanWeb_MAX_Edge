@@ -190,6 +190,28 @@
     try { window.CleanWebAndroid.setPlaying(playing); } catch (e) {}
   }
   setInterval(keepAwake, 1000);
+  // маленькая кнопка «⬇» на странице видео и в Shorts: выбор MP3 / MP4 и качества — в приложении
+  var dlBtn = null;
+  function downloadButton() {
+    var p = location.pathname;
+    var show = (p === '/watch' || p.indexOf('/shorts/') === 0) && !!window.CleanWebAndroid && !document.fullscreenElement;
+    if (!dlBtn) {
+      dlBtn = document.createElement('button');
+      dlBtn.textContent = '⬇';
+      dlBtn.title = 'Скачать';
+      dlBtn.style.cssText = 'position:fixed;right:12px;z-index:2147483647;width:40px;height:40px;border:0;border-radius:20px;' +
+        'background:rgba(0,0,0,.6);color:#fff;font:700 20px Roboto,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.45);padding:0';
+      dlBtn.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        try { window.CleanWebAndroid.download(location.href); } catch (x) {}
+      }, true);
+    }
+    // в Shorts — под кнопкой «Авто», на странице видео — у верхнего края плеера
+    dlBtn.style.top = p.indexOf('/shorts/') === 0 ? '108px' : '60px';
+    if (show && !dlBtn.isConnected) document.documentElement.appendChild(dlBtn);
+    dlBtn.style.display = show ? '' : 'none';
+  }
+  setInterval(downloadButton, 500);
   setInterval(tick, 250);
   setInterval(skipSponsor, 500);
   setInterval(skipShortsAd, 400);

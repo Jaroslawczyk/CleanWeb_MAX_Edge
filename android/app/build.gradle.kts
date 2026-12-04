@@ -8,10 +8,10 @@ android {
 
     defaultConfig {
         applicationId = "com.cleanweb.max.dns"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.5.2"
+        versionCode = 10
+        versionName = "0.6.0"
     }
 
     buildTypes {
@@ -26,4 +26,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // ссылки на потоки YouTube (GPL-3.0, как и приложение NewPipe)
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+    // кодировщик MP3 (Java-порт LAME, LGPL)
+    implementation("de.sciss:jump3r:1.0.5")
 }
