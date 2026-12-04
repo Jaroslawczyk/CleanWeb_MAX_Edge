@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     private lateinit var stats: TextView
     private lateinit var toggle: Button
     private lateinit var update: Button
+    private lateinit var skip: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,19 +29,26 @@ class MainActivity : Activity() {
         stats = TextView(this).apply { textSize = 15f; gravity = Gravity.CENTER; setPadding(0, pad / 2, 0, pad) }
         toggle = Button(this).apply { textSize = 18f; setOnClickListener { onToggle() } }
         update = Button(this).apply { text = "Обновить списки рекламы"; setOnClickListener { onUpdate() } }
+        skip = Button(this).apply {
+            setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
         val hint = TextView(this).apply {
             textSize = 13f
             setTextColor(Color.GRAY)
             setPadding(0, pad, 0, 0)
             text = "Блокирует рекламу и трекеры во всех браузерах и приложениях через локальный VPN (DNS-фильтр). " +
                 "Трафик никуда не отправляется. Чтобы включалось само: Настройки → Сеть → VPN → CleanWeb DNS → «Постоянный VPN». " +
-                "В Chrome отключите «Безопасный DNS», иначе он обходит фильтр."
+                "В Chrome отключите «Безопасный DNS», иначе он обходит фильтр.\n\n" +
+                "Реклама YouTube идёт с тех же серверов, что и видео, поэтому DNS её не блокирует. Для неё включите " +
+                "«Автопропуск рекламы YouTube»: Спец. возможности → Установленные приложения → CleanWeb → Вкл. " +
+                "Если переключатель серый: Настройки → Приложения → CleanWeb DNS → ⋮ → «Разрешить ограниченные настройки». " +
+                "Полностью без рекламы YouTube в браузере: Firefox + дополнение uBlock Origin."
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(pad, pad * 2, pad, pad)
-            addView(status); addView(stats); addView(toggle); addView(update); addView(hint)
+            addView(status); addView(stats); addView(toggle); addView(update); addView(skip); addView(hint)
         }
         // Android 15+ рисует под системными панелями: отступаем на их высоту
         setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(column) })
@@ -83,6 +91,8 @@ class MainActivity : Activity() {
         status.text = if (on) "Защита включена" else "Защита выключена"
         status.setTextColor(if (on) Color.rgb(46, 125, 50) else Color.rgb(198, 40, 40))
         toggle.text = if (on) "Выключить" else "Включить"
+        skip.text = if (SkipAdService.connected) "Автопропуск YouTube: вкл (пропущено ${SkipAdService.skipped.get()})"
+            else "Включить автопропуск рекламы YouTube"
         if (update.isEnabled) {
             stats.text = "Доменов в списке: ${Blocklist.size}\n" +
                 "Заблокировано: ${AdBlockVpnService.blocked.get()} из ${AdBlockVpnService.total.get()} запросов"

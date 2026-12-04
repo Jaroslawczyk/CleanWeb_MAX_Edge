@@ -1,4 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">CleanWeb DNS</string>
+    <string name="skip_service_desc">Сам нажимает кнопку «Пропустить» у рекламы YouTube в любом браузере и в приложении YouTube. Нажимает только когда на экране есть пометка «Реклама». Ничего не сохраняет и никуда не отправляет.</string>
 </resources>
