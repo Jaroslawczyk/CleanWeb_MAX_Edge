@@ -212,8 +212,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return;
   if (msg.type === 'setEnabled') { setEnabled(!!msg.enabled).then(sendResponse); return true; }
   if (msg.type === 'updateFilters') { updateRemoteFilters(true).then(sendResponse); return true; }
+  if (msg.type === 'trustedClick' && sender.tab && /(^|\.)youtube\.com$/.test(new URL(sender.url || sender.tab.url || 'about:blank').hostname)) {
+    trustedClick(sender.tab.id, +msg.x, +msg.y).then(() => sendResponse({ok:true}), () => sendResponse({ok:false}));
+    return true;
+  }
   if (msg.type === 'getSponsorSegments') {
     storageGet(defaults).then(s => s.enabled !== false && s.sponsorBlock !== false ? getSponsorSegments(msg.videoID) : []).then(data => sendResponse({segments:data}));
     return true;
   }
 });
+
+// клик с isTrusted=true через DevTools-протокол; подключаемся на долю секунды и сразу отключаемся
+const clickBusy = new Set();
+async function trustedClick(tabId, x, y) {
+  if (!chrome.debugger || clickBusy.has(tabId) || !Number.isFinite(x) || !Number.isFinite(y)) return;
+  clickBusy.add(tabId);
+  const t = {tabId};
+  try {
+    await chrome.debugger.attach(t, '1.3');
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+      await chrome.debugger.sendCommand(t, 'Input.dispatchMouseEvent', {type, x, y, button:'left', clickCount: type === 'mouseMoved' ? 0 : 1});
+    }
+  } catch (_) {}
+  try { await chrome.debugger.detach(t); } catch (_) {}
+  setTimeout(() => clickBusy.delete(tabId), 1500);
+}

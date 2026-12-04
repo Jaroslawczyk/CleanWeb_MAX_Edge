@@ -247,6 +247,8 @@
         if (!/^(пропустить|skip|pomiń)/i.test(t)) continue;
         if (!(b.offsetParent !== null || b.getClientRects().length)) continue;
         ytLastSkipClick = Date.now();
+        // настоящий (isTrusted) клик через chrome.debugger в фоне — синтетические события YouTube игнорирует
+        try { const rr = b.getBoundingClientRect(); API.runtime.sendMessage({type:'trustedClick', x:rr.left+rr.width/2, y:rr.top+rr.height/2}); } catch (_) {}
         // новый UI игнорирует голый .click(): шлём полную цепочку pointer/mouse событий с координатами
         const r = b.getBoundingClientRect();
         const o = {bubbles:true, cancelable:true, composed:true, view:window, clientX:r.left+r.width/2, clientY:r.top+r.height/2, button:0};
