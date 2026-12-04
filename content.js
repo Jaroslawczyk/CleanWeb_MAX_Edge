@@ -224,9 +224,27 @@
     if (Date.now() - ytBlockedSince > 700 && (!video || video.paused || video.readyState < 2 || video.currentTime < 0.5)) ytEmbedFallback(video);
   }
   addEventListener('yt-navigate-start', () => { ytFallbackFor = ''; document.getElementById('cleanweb-embed')?.remove(); }, true);
+  // Shorts: рекламный ролик в ленте — сразу листаем на следующий
+  let ytShortsSkipAt = 0;
+  function ytSkipShortsAd() {
+    if (!enabled || !location.pathname.startsWith('/shorts')) return;
+    const now = Date.now(); if (now - ytShortsSkipAt < 800) return;
+    const reel = document.querySelector('ytd-reel-video-renderer[is-active], ytd-reel-video-renderer[active]');
+    if (!reel) return;
+    const isAd = reel.querySelector('ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, ad-badge-view-model, [class*="ReelsAd"], [class*="reels-ad"]')
+      || /^(Реклама|Sponsored|Reklama|Ad)$/m.test((reel.innerText || '').slice(0, 1500));
+    if (!isAd) return;
+    ytShortsSkipAt = now;
+    try { reel.querySelector('video')?.pause(); } catch (_) {}
+    const down = document.querySelector('#navigation-button-down button, #navigation-button-down [role="button"]');
+    if (down) { try { down.click(); return; } catch (_) {} }
+    const ev = {key:'ArrowDown', code:'ArrowDown', keyCode:40, which:40, bubbles:true, cancelable:true};
+    try { document.dispatchEvent(new KeyboardEvent('keydown', ev)); document.dispatchEvent(new KeyboardEvent('keyup', ev)); } catch (_) {}
+  }
   function handleYouTube() {
     if (!location.hostname.endsWith('youtube.com')) return;
     loadSponsorSegments();
+    ytSkipShortsAd();
     // на странице бывает несколько плееров (Shorts, трейлер канала, превью) — берём тот, где идёт реклама, иначе основной
     const player = document.querySelector('.html5-video-player.ad-showing, .html5-video-player.ad-interrupting') ||
       document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
