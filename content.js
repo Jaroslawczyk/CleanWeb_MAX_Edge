@@ -122,7 +122,7 @@
       let h = ''; try { h = new URL(a.href).hostname; } catch (_) { continue; }
       if (h.endsWith(location.hostname.replace(/^www\./, ''))) continue;
       const box = a.closest('[class]') || a;
-      if (!box.hasAttribute('data-cleanweb-hidden') && (box.textContent || '').length < 400) markHidden(box, 'click-banner');
+      if (!box.hasAttribute('data-cleanweb-hidden') && !box.querySelector('video') && (box.textContent || '').length < 400) markHidden(box, 'click-banner');
     }
     for (const el of document.querySelectorAll('a[target="_blank"][href^="http"]')) {
       if (++n > 3500) break;
@@ -135,7 +135,8 @@
 
   // видеореклама внутри плеера (xHamster xplayer и похожие): прячем рекламный слой, ролик рекламы проматываем
   function skipPlayerAds() {
-    const blocks = document.querySelectorAll('.xplayer-ads-block, [class*="preroll" i], [class*="player-ads" i], [class*="ad-overlay" i]');
+    // только сам рекламный слой: широкие селекторы (preroll/player-ads) цепляли корень плеера с классом-состоянием и прятали всё видео
+    const blocks = [...document.querySelectorAll('.xplayer-ads-block, [class*="ads-block" i]')].filter(b => !b.querySelector('video') && !b.matches('[class*="xplayer" i]:not([class*="ads" i])'));
     if (!blocks.length) return;
     for (const blk of blocks) {
       for (const a of blk.querySelectorAll('[class*="skip" i], button')) { if (/(skip|пропуст|pomiń)/i.test(a.textContent || '')) { try { a.click(); } catch (_) {} } }
