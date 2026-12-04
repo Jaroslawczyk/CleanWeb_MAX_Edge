@@ -168,9 +168,12 @@
   function ytStallWatchdog(video, adShowing) {
     if (!video) return;
     const now = Date.now();
-    const stalled = !video.paused && video.readyState < 3;
+    // чёрный экран после рекламы: видео на паузе и вообще без данных (readyState 0/1) — тоже считаем зависанием
+    const empty = !adShowing && video.readyState < 2 && !video.ended;
+    const stalled = (!video.paused && video.readyState < 3) || empty;
     if (!stalled || Math.abs(video.currentTime - ytWatch.t) > 0.05) { ytWatch = {t: video.currentTime, since: now}; return; }
-    const limit = adShowing ? 7000 : 12000;
+    if (empty && video.paused && now - ytWatch.since > 1500) { try { video.play()?.catch(() => {}); } catch (_) {} }
+    const limit = adShowing ? 7000 : (empty ? 5000 : 12000);
     if (now - ytWatch.since < limit) return;
     let n = 0; const key = 'cw_reload_' + getVideoId();
     try { n = +(sessionStorage.getItem(key) || 0); } catch (_) {}
