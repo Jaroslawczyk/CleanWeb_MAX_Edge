@@ -104,24 +104,50 @@
   const CAM_RE = /(вебкам|веб-кам|webcam|live ?cams?|cam ?girls|чтобы увидеть .{0,30}девуш|смотреть .{0,20}(девуш|голых)|live sex|sex ?chat|секс[- ]?чат|free cams|kamerki)/i;
   let camLast = 0;
   function camAdHeuristics() {
-    const now = Date.now(); if (now - camLast < 2000 || !document.body) return; camLast = now;
+    const now = Date.now(); if (now - camLast < 3000 || !document.body) return; camLast = now;
+    skipPlayerAds();
     let n = 0;
-    for (const el of document.querySelectorAll('div[class], aside[class], section[class], a[class]')) {
-      if (++n > 3000) break;
-      if (el.hasAttribute('data-cleanweb-hidden')) continue;
-      const obf = [...el.classList].some(c => OBF_CLASS_RE.test(c));
-      if (!obf) continue;
+    for (const el of document.querySelectorAll('div[class], aside[class], section[class]')) {
+      if (++n > 2500) break;
+      const cl = el.classList; let obf = false;
+      for (let i = 0; i < cl.length; i++) if (cl[i].length >= 20 && OBF_CLASS_RE.test(cl[i])) { obf = true; break; }
+      if (!obf || el.hasAttribute('data-cleanweb-hidden')) continue;
       const txt = (el.textContent || '').slice(0, 3000);
       const lives = (txt.match(/\bLive\b/g) || []).length;
       if (CAM_RE.test(txt) || lives >= 3) markHidden(el, 'cam-ad');
     }
     // баннер-призыв без обфусцированного класса: прячем ближайший блок-ссылку
-    for (const el of document.querySelectorAll('a[href^="http"]')) {
-      if (++n > 4000) break;
+    // баннеры-ссылки на трекеры кликов (pxl-eu.xxx.com/do2/click?c=...) — прячем сам баннер-блок
+    for (const a of document.querySelectorAll('a[target="_blank"][href*="/click?"], a[href*="/do2/click"], a[href*="/go/click"]')) {
+      let h = ''; try { h = new URL(a.href).hostname; } catch (_) { continue; }
+      if (h.endsWith(location.hostname.replace(/^www\./, ''))) continue;
+      const box = a.closest('[class]') || a;
+      if (!box.hasAttribute('data-cleanweb-hidden') && (box.textContent || '').length < 400) markHidden(box, 'click-banner');
+    }
+    for (const el of document.querySelectorAll('a[target="_blank"][href^="http"]')) {
+      if (++n > 3500) break;
       const t = (el.textContent || '').slice(0, 300);
       if (!CAM_RE.test(t)) continue;
       try { if (new URL(el.href).hostname.endsWith(location.hostname.replace(/^www\./, ''))) continue; } catch (_) { continue; }
       markHidden(el.closest('[class]') || el, 'cam-ad');
+    }
+  }
+
+  // видеореклама внутри плеера (xHamster xplayer и похожие): прячем рекламный слой, ролик рекламы проматываем
+  function skipPlayerAds() {
+    const blocks = document.querySelectorAll('.xplayer-ads-block, [class*="preroll" i], [class*="player-ads" i], [class*="ad-overlay" i]');
+    if (!blocks.length) return;
+    for (const blk of blocks) {
+      for (const a of blk.querySelectorAll('[class*="skip" i], button')) { if (/(skip|пропуст|pomiń)/i.test(a.textContent || '')) { try { a.click(); } catch (_) {} } }
+      const player = blk.closest('[class*="xplayer" i], [class*="player" i]') || blk.parentElement;
+      for (const v of (player ? player.querySelectorAll('video') : [])) {
+        const d = v.duration;
+        // рекламный ролик короткий и играет, пока виден рекламный слой
+        if (!v.paused && Number.isFinite(d) && d > 0 && d <= 120) {
+          try { v.muted = true; v.playbackRate = 16; if (v.currentTime < d - 0.3) v.currentTime = d - 0.1; } catch (_) {}
+        }
+      }
+      if (blk.getClientRects().length) blk.style.setProperty('display', 'none', 'important');
     }
   }
 
@@ -391,10 +417,12 @@
     if (ageClicks >= 4 || !document.body) return;
     const now = Date.now(); if (now - ageLast < 1500 || now - PAGE_T0 > 30000) return; ageLast = now;
     // textContent не вызывает пересчёт раскладки (innerText вызывал — отсюда задержки 200 мс)
-    if (!AGE_PAGE_RE.test((document.body.textContent || '').slice(0, 20000))) return;
-    for (const b of document.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"], .btn, [class*="button"]')) {
-      const t = ((b.innerText || b.value || '') + ' ' + (b.getAttribute('aria-label') || '')).trim().slice(0, 80);
+    for (const b of document.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')) {
+      const t = ((b.textContent || b.value || '') + ' ' + (b.getAttribute('aria-label') || '')).replace(/\s+/g, ' ').trim().slice(0, 80);
       if (!t || !AGE_YES_RE.test(t) || AGE_NO_RE.test(t)) continue;
+      // текст про возраст ищем только рядом с кнопкой, а не по всей странице (это было медленно)
+      const box = b.closest('dialog, [role="dialog"], [class*="modal" i], [class*="disclaimer" i], [class*="age" i], form, section') || b.parentElement?.parentElement?.parentElement;
+      if (!box || !AGE_PAGE_RE.test((box.textContent || '').slice(0, 4000))) continue;
       if (!b.getClientRects().length) continue;
       ageClicks++;
       try { b.click(); } catch (_) {}
@@ -410,10 +438,11 @@
   function autoCookieReject() {
     if (ckClicks >= 3 || !document.body) return;
     const now = Date.now(); if (now - ckLast < 1500 || now - PAGE_T0 > 30000) return; ckLast = now;
-    if (!CK_PAGE_RE.test((document.body.textContent || '').slice(-60000))) return;
     for (const b of document.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')) {
-      const t = ((b.innerText || b.value || b.getAttribute('aria-label') || '')).trim().slice(0, 60);
+      const t = ((b.textContent || b.value || b.getAttribute('aria-label') || '')).replace(/\s+/g, ' ').trim().slice(0, 60);
       if (!t || !CK_NO_RE.test(t) || CK_YES_RE.test(t)) continue;
+      const box = b.closest('dialog, [role="dialog"], [class*="cookie" i], [id*="cookie" i], [class*="consent" i], [class*="modal" i], section, form') || b.parentElement?.parentElement?.parentElement;
+      if (!box || !CK_PAGE_RE.test((box.textContent || '').slice(0, 4000))) continue;
       if (!b.getClientRects().length) continue;
       ckClicks++;
       try { b.click(); } catch (_) {}
