@@ -363,8 +363,9 @@
   let ageClicks = 0, ageLast = 0;
   function autoAgeGate() {
     if (ageClicks >= 4 || !document.body) return;
-    const now = Date.now(); if (now - ageLast < 700) return; ageLast = now;
-    if (!AGE_PAGE_RE.test((document.body.innerText || '').slice(0, 6000))) return;
+    const now = Date.now(); if (now - ageLast < 1500 || now - PAGE_T0 > 30000) return; ageLast = now;
+    // textContent не вызывает пересчёт раскладки (innerText вызывал — отсюда задержки 200 мс)
+    if (!AGE_PAGE_RE.test((document.body.textContent || '').slice(0, 20000))) return;
     for (const b of document.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"], .btn, [class*="button"]')) {
       const t = ((b.innerText || b.value || '') + ' ' + (b.getAttribute('aria-label') || '')).trim().slice(0, 80);
       if (!t || !AGE_YES_RE.test(t) || AGE_NO_RE.test(t)) continue;
@@ -374,9 +375,28 @@
       return;
     }
   }
+  // окна согласия на cookie: жмём «Отклонить все» / «Только необходимые», никогда не «Принять»
+  const PAGE_T0 = Date.now();
+  const CK_PAGE_RE = /(cookie|куки|ciasteczk|файл\w* cookie)/i;
+  const CK_NO_RE = /^\s*(отклонить( все)?( cookie| куки| файлы cookie)?|отказаться|отклонить необязательные|только (необходимые|обязательные)( cookie)?|использовать только необходимые|reject( all)?( cookies)?|decline( all)?( cookies)?|deny( all)?|refuse( all)?|necessary (cookies )?only|only (necessary|essential)( cookies)?|use necessary cookies only|odrzuć( wszystkie)?|odrzucam|tylko (niezbędne|wymagane))\s*$/i;
+  const CK_YES_RE = /(принять|accept|allow|agree|zaakceptuj|akceptuj|согласен|разрешить)/i;
+  let ckClicks = 0, ckLast = 0;
+  function autoCookieReject() {
+    if (ckClicks >= 3 || !document.body) return;
+    const now = Date.now(); if (now - ckLast < 1500 || now - PAGE_T0 > 30000) return; ckLast = now;
+    if (!CK_PAGE_RE.test((document.body.textContent || '').slice(-60000))) return;
+    for (const b of document.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')) {
+      const t = ((b.innerText || b.value || b.getAttribute('aria-label') || '')).trim().slice(0, 60);
+      if (!t || !CK_NO_RE.test(t) || CK_YES_RE.test(t)) continue;
+      if (!b.getClientRects().length) continue;
+      ckClicks++;
+      try { b.click(); } catch (_) {}
+      return;
+    }
+  }
   function scan(root=document) {
     if (!enabled) return;
-    enableStyle(); siteSpecific(root); if (!IS_YT) { textAdHeuristics(root); autoAgeGate(); } handleYouTube();
+    enableStyle(); siteSpecific(root); if (!IS_YT) { textAdHeuristics(root); autoAgeGate(); autoCookieReject(); } handleYouTube();
   }
   function scheduleScan(root=document) {
     if (scheduled) return; scheduled = true;
