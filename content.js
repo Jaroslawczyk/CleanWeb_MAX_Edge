@@ -13,6 +13,9 @@
 
   const STYLE = `
   [data-cleanweb-hidden="1"],
+  [data-role="auto-generated-banner-container"], [class*="Fk-Iua" i], [aria-label="Контент третьих сторон"], [aria-label="Third-party content" i],
+  [class*="containerBottomSpot"], [class*="pauseSpotContainer"], [class*="BottomSpot"]:not(:has(video)),
+  div:has(> [data-role="auto-generated-banner-container"]):not(:has(video)),
   [id^="google_ads_"], [id^="div-gpt-ad"], [id*="google-ad" i], [id*="google_ad" i],
   [class~="adsbygoogle"], [class*="ad-slot" i], [class*="ad_slot" i], [class*="ad-container" i], [class*="ad_container" i],
   [class*="advertisement" i], [class*="advert-container" i], [class*="advertising" i],
@@ -123,6 +126,14 @@
       if (h.endsWith(location.hostname.replace(/^www\./, ''))) continue;
       const box = a.closest('[class]') || a;
       if (!box.hasAttribute('data-cleanweb-hidden') && !box.querySelector('video') && (box.textContent || '').length < 400) markHidden(box, 'click-banner');
+    }
+    // самопальные баннеры: ссылка на свой же домен вида /3d9e030ebeaba0776...a00 (40+ hex) — это редирект рекламы
+    for (const a of document.querySelectorAll('a[target="_blank"][rel*="nofollow"]')) {
+      let path = ''; try { path = new URL(a.href).pathname; } catch (_) { continue; }
+      if (!/^\/[0-9a-f]{40,}$/i.test(path)) continue;
+      let box = a.closest('[class]') || a;
+      for (let i = 0; i < 4 && box.parentElement && !box.parentElement.querySelector('video') && (box.parentElement.textContent || '').length < 300 && box.parentElement !== document.body; i++) box = box.parentElement;
+      if (!box.querySelector('video') && !box.hasAttribute('data-cleanweb-hidden')) markHidden(box, 'hex-banner');
     }
     for (const el of document.querySelectorAll('a[target="_blank"][href^="http"]')) {
       if (++n > 3500) break;
