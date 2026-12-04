@@ -14,6 +14,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -51,6 +52,14 @@ class YouTubeActivity : Activity() {
         // вход в аккаунт = cookie сайта: принимаем и сохраняем на диск (см. onPause)
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+        // страница сообщает, играет ли видео: пока играет — экран не гаснет (WebView сам этого не делает)
+        web.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun setPlaying(playing: Boolean) = runOnUiThread {
+                if (playing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }, "CleanWebAndroid")
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
                 val host = req.url.host ?: return null

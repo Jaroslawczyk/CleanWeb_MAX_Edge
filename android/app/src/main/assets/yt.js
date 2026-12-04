@@ -180,6 +180,16 @@
     }
     autoLastT = t;
   }
+  // держим экран включённым, пока видео играет (сообщаем приложению только при смене состояния)
+  var wasPlaying = null;
+  function keepAwake() {
+    var vids = document.querySelectorAll('video'), playing = false;
+    for (var i = 0; i < vids.length; i++) if (!vids[i].paused && !vids[i].ended && vids[i].readyState > 2) { playing = true; break; }
+    if (playing === wasPlaying || !window.CleanWebAndroid) return;
+    wasPlaying = playing;
+    try { window.CleanWebAndroid.setPlaying(playing); } catch (e) {}
+  }
+  setInterval(keepAwake, 1000);
   setInterval(tick, 250);
   setInterval(skipSponsor, 500);
   setInterval(skipShortsAd, 400);
