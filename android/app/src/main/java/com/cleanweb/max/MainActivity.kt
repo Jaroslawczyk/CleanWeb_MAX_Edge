@@ -29,6 +29,11 @@ class MainActivity : Activity() {
         stats = TextView(this).apply { textSize = 15f; gravity = Gravity.CENTER; setPadding(0, pad / 2, 0, pad) }
         toggle = Button(this).apply { textSize = 18f; setOnClickListener { onToggle() } }
         update = Button(this).apply { text = "Обновить списки рекламы"; setOnClickListener { onUpdate() } }
+        val youtube = Button(this).apply {
+            text = "▶ YouTube без рекламы"
+            textSize = 18f
+            setOnClickListener { startActivity(Intent(this@MainActivity, YouTubeActivity::class.java)) }
+        }
         skip = Button(this).apply {
             setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }
@@ -39,7 +44,9 @@ class MainActivity : Activity() {
             text = "Блокирует рекламу и трекеры во всех браузерах и приложениях через локальный VPN (DNS-фильтр). " +
                 "Трафик никуда не отправляется. Чтобы включалось само: Настройки → Сеть → VPN → CleanWeb DNS → «Постоянный VPN». " +
                 "В Chrome отключите «Безопасный DNS», иначе он обходит фильтр.\n\n" +
-                "Реклама YouTube идёт с тех же серверов, что и видео, поэтому DNS её не блокирует. Для неё включите " +
+                "Реклама YouTube идёт с тех же серверов, что и видео, поэтому DNS её не блокирует. Смотрите YouTube через кнопку " +
+                "«YouTube без рекламы» (или «Поделиться» → CleanWeb в приложении YouTube) — там реклама проматывается сама. " +
+                "В Chrome и других браузерах может помочь только автонажатие «Пропустить»: включите " +
                 "«Автопропуск рекламы YouTube»: Спец. возможности → Установленные приложения → CleanWeb → Вкл. " +
                 "Если переключатель серый: Настройки → Приложения → CleanWeb DNS → ⋮ → «Разрешить ограниченные настройки». " +
                 "Полностью без рекламы YouTube в браузере: Firefox + дополнение uBlock Origin."
@@ -48,7 +55,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(pad, pad * 2, pad, pad)
-            addView(status); addView(stats); addView(toggle); addView(update); addView(skip); addView(hint)
+            addView(status); addView(stats); addView(youtube); addView(toggle); addView(update); addView(skip); addView(hint)
         }
         // Android 15+ рисует под системными панелями: отступаем на их высоту
         setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(column) })
