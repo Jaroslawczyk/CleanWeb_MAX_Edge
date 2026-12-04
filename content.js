@@ -265,6 +265,20 @@
         try { video.currentTime = d - 0.1; } catch (_) {}
       }
       youtubeAdState.lastT = video.currentTime;
+      // реклама доиграла (0:06/0:06), а плеер не переключился на видео — белый экран.
+      // Сначала повторно шлём 'ended', через 4 с — перезагрузка (не больше 2 раз на видео).
+      const atEnd = video.ended || (Number.isFinite(d) && d > 0.5 && video.currentTime >= d - 0.3);
+      if (!atEnd) youtubeAdState.endSince = 0;
+      else {
+        if (!youtubeAdState.endSince) youtubeAdState.endSince = Date.now();
+        const stuck = Date.now() - youtubeAdState.endSince;
+        if (stuck > 1500 && stuck < 1800) { try { video.dispatchEvent(new Event('ended')); } catch (_) {} }
+        if (stuck > 4000) {
+          let n = 0; const key = 'cw_reload_' + getVideoId();
+          try { n = +(sessionStorage.getItem(key) || 0); } catch (_) {}
+          if (n < 2) { try { sessionStorage.setItem(key, String(n + 1)); } catch (_) {} youtubeAdState.endSince = Date.now() + 1e9; location.reload(); }
+        }
+      }
       if (Number.isFinite(d) && d > 0.5 && video.paused && !video.ended) {
         // реклама встала на паузу у самого конца — запускаем, чтобы пришло событие ended
         try { video.play()?.catch(() => {}); } catch (_) {}
