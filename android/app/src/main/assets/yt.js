@@ -32,8 +32,12 @@
         try { player && player.unMute && player.unMute(); } catch (e) {}
       }
     }
-    var junk = document.querySelectorAll(JUNK);
-    for (var j = 0; j < junk.length; j++) junk[j].remove();
+    // в Shorts рекламные блоки НЕ удаляем: в них подпись «Реклама», по ней рекламный шорт пролистывается.
+    // Раньше удаление оставляло рекламу без интерфейса, и распознать её было уже нечем.
+    if (location.pathname.indexOf('/shorts') !== 0) {
+      var junk = document.querySelectorAll(JUNK);
+      for (var j = 0; j < junk.length; j++) junk[j].remove();
+    }
   }
   // SponsorBlock: спонсорские вставки внутри самого видео (не реклама YouTube) — как в расширении.
   // В сервис уходят только первые 4 символа SHA-256 от id видео, а не сам id.
@@ -80,12 +84,24 @@
     var r = e.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
   }
+  // В мобильных Shorts ролики ленты — пустые заглушки, а видео и его интерфейс (канал, лайк, название)
+  // живут в одном общем блоке плеера #carousel-player-slot. Ищем рекламу там.
+  var noUiSince = 0, noUiUrl = '';
   function shortsAd() {
     if (location.pathname.indexOf('/shorts') !== 0) return;
     var page = document.querySelector('shorts-page') || document.body;
-    var nodes = page.querySelectorAll(AD_NODES);
-    for (var i = 0; i < nodes.length; i++) if (visibleInView(nodes[i])) return true;
-    var leaves = page.querySelectorAll('span, div, p, a');
+    var item = document.querySelector('#carousel-player-slot') || page;
+    if (item.querySelector(AD_NODES)) return true;
+    // рекламный шорт идёт без обычного интерфейса: нет кнопки лайка, хотя видео уже играет
+    var v = item.querySelector('video');
+    var ui = item.querySelector('like-button-view-model, reel-action-bar-view-model');
+    var hasUi = ui && ui.getClientRects().length > 0;
+    if (noUiUrl !== location.href) { noUiUrl = location.href; noUiSince = 0; }
+    if (v && !v.paused && v.currentTime > 1 && !hasUi) {
+      if (!noUiSince) noUiSince = Date.now();
+      if (Date.now() - noUiSince > 2500) { noUiSince = 0; return true; }
+    } else noUiSince = 0;
+    var leaves = item.querySelectorAll('span, div, p, a');
     for (var j = 0, n = 0; j < leaves.length && n < 3000; j++, n++) {
       var e = leaves[j];
       if (e.children.length) continue;
