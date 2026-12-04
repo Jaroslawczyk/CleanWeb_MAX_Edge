@@ -99,6 +99,32 @@
     }
   }
 
+  // виджеты вебкам-рекламы: обфусцированный класс (msB3FB0e...A9) или призыв «смотреть вебкам девушек» / сетка «Live»-превью
+  const OBF_CLASS_RE = /^[A-Za-z]{1,4}[0-9A-Fa-f]{20,}$/;
+  const CAM_RE = /(вебкам|веб-кам|webcam|live ?cams?|cam ?girls|чтобы увидеть .{0,30}девуш|смотреть .{0,20}(девуш|голых)|live sex|sex ?chat|секс[- ]?чат|free cams|kamerki)/i;
+  let camLast = 0;
+  function camAdHeuristics() {
+    const now = Date.now(); if (now - camLast < 2000 || !document.body) return; camLast = now;
+    let n = 0;
+    for (const el of document.querySelectorAll('div[class], aside[class], section[class], a[class]')) {
+      if (++n > 3000) break;
+      if (el.hasAttribute('data-cleanweb-hidden')) continue;
+      const obf = [...el.classList].some(c => OBF_CLASS_RE.test(c));
+      if (!obf) continue;
+      const txt = (el.textContent || '').slice(0, 3000);
+      const lives = (txt.match(/\bLive\b/g) || []).length;
+      if (CAM_RE.test(txt) || lives >= 3) markHidden(el, 'cam-ad');
+    }
+    // баннер-призыв без обфусцированного класса: прячем ближайший блок-ссылку
+    for (const el of document.querySelectorAll('a[href^="http"]')) {
+      if (++n > 4000) break;
+      const t = (el.textContent || '').slice(0, 300);
+      if (!CAM_RE.test(t)) continue;
+      try { if (new URL(el.href).hostname.endsWith(location.hostname.replace(/^www\./, ''))) continue; } catch (_) { continue; }
+      markHidden(el.closest('[class]') || el, 'cam-ad');
+    }
+  }
+
   function antiAdblock() {
     if (!enabled || !document.body) return;
     const candidates = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal, .popup, [class*="overlay" i], [id*="overlay" i]')].slice(0,120);
@@ -396,7 +422,7 @@
   }
   function scan(root=document) {
     if (!enabled) return;
-    enableStyle(); siteSpecific(root); if (!IS_YT) { textAdHeuristics(root); autoAgeGate(); autoCookieReject(); } handleYouTube();
+    enableStyle(); siteSpecific(root); if (!IS_YT) { textAdHeuristics(root); autoAgeGate(); autoCookieReject(); camAdHeuristics(); } handleYouTube();
   }
   function scheduleScan(root=document) {
     if (scheduled) return; scheduled = true;
