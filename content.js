@@ -234,12 +234,13 @@
   let ytWatch = {t: -1, since: 0};
   let ytMainTime = 0;
   // перезагрузка с сохранением позиции: без t= видео после рекламы начиналось с нуля
+  let ytPosId = '', ytPosSince = 0;
   function ytReloadAtPosition() {
-    let t = Math.floor(ytMainTime);
+    let t = getVideoId() === ytPosId ? Math.floor(ytMainTime) : 0;
     if (!t) { try { t = +(sessionStorage.getItem('cw_pos_' + getVideoId()) || 0); } catch (_) {} }
     try {
       const u = new URL(location.href);
-      if (t > 1) u.searchParams.set('t', t + 's');
+      if (t > 1 && (!ytMainDuration || t < ytMainDuration - 5)) u.searchParams.set('t', t + 's');
       location.replace(u.href);
     } catch (_) { location.reload(); }
   }
@@ -398,12 +399,19 @@
       }
     } else {
       if (video && Number.isFinite(video.duration) && video.duration > 0) ytMainDuration = video.duration;
-      if (video && video.currentTime > 1 && !youtubeAdState) { ytMainTime = video.currentTime; try { sessionStorage.setItem('cw_pos_' + getVideoId(), String(Math.floor(ytMainTime))); } catch (_) {} }
+      // позиция привязана к id видео: при автопереходе на следующее <video> ещё пару секунд держит время
+      // прошлого ролика (988 с) — раньше оно записывалось новому видео и его проматывало в конец
+      const vid = getVideoId();
+      if (vid !== ytPosId) { ytPosId = vid; ytPosSince = Date.now(); ytMainTime = 0; }
+      const durOk = Number.isFinite(video?.duration) && video.duration > 0;
+      if (video && !youtubeAdState && Date.now() - ytPosSince > 4000 && durOk && video.currentTime > 1 && video.currentTime < video.duration - 2) {
+        ytMainTime = video.currentTime; try { sessionStorage.setItem('cw_pos_' + vid, String(Math.floor(ytMainTime))); } catch (_) {}
+      }
       if (youtubeAdState && video) {
         // только что закончилась реклама: если видео откатилось в начало — возвращаем на сохранённое место
         let saved = ytMainTime;
         if (!saved) { try { saved = +(sessionStorage.getItem('cw_pos_' + getVideoId()) || 0); } catch (_) {} }
-        if (saved > 5 && video.currentTime < 3) { try { video.currentTime = saved; } catch (_) {} }
+        if (saved > 5 && video.currentTime < 3 && durOk && saved < video.duration - 5) { try { video.currentTime = saved; } catch (_) {} }
       }
       restoreYoutubeVideo(video);
       skipSponsor(video);
