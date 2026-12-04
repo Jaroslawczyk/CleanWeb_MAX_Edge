@@ -279,7 +279,7 @@
 
   // встроенная реклама в самом видео: глава «Реклама»/«Sponsor» или метка YouTube «Реклама» в панели плеера.
   // Границы глав берём из ширины сегментов полосы прокрутки (ширина пропорциональна длительности).
-  const AD_CHAPTER_RE = /^\s*(реклама|рекламная интеграция|спонсор\w*|интеграция|sponsor\w*|ad|ads|advertisement|paid promotion|reklama)\b/i;
+  const AD_CHAPTER_RE = /^\s*(реклама|рекламная интеграция|спонсор\w*|интеграция|sponsor\w*|ad|ads|advertisement|paid promotion|reklama)(?![a-zа-яё0-9])/i;
   let ytChapterSkipAt = 0;
   function skipAdChapter(player, video) {
     if (!sponsorEnabled || !player || !video || !(video.duration > 0) || Date.now() - ytChapterSkipAt < 1500) return;
