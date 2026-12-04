@@ -6,9 +6,13 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -28,6 +32,7 @@ class YouTubeActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
     private var fullscreen: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private val script by lazy { assets.open("yt.js").bufferedReader().use { it.readText() } }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -43,6 +48,8 @@ class YouTubeActivity : Activity() {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
         }
+        // вход в аккаунт = cookie сайта: принимаем и сохраняем на диск (см. onPause)
+        CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
@@ -63,18 +70,65 @@ class YouTubeActivity : Activity() {
             override fun onProgressChanged(view: WebView, newProgress: Int) = inject()
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                 fullscreen = view
+                fullscreenCallback = callback
                 root.addView(view, ViewGroup.LayoutParams(-1, -1))
                 web.visibility = View.GONE
+                setVideoFullscreen(true)
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             }
-            override fun onHideCustomView() {
-                fullscreen?.let { root.removeView(it) }
-                fullscreen = null
-                web.visibility = View.VISIBLE
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            }
+            override fun onHideCustomView() = exitFullscreen()
         }
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(startUrl(intent))
+    }
+
+    private fun exitFullscreen() {
+        val v = fullscreen ?: return
+        root.removeView(v)
+        fullscreen = null
+        fullscreenCallback?.onCustomViewHidden()
+        fullscreenCallback = null
+        web.visibility = View.VISIBLE
+        setVideoFullscreen(false)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    /**
+     * Полный экран видео: прячем строку состояния и панель навигации, рисуем под вырезом камеры.
+     * Без этого в горизонтали оставались полосы сверху и слева — отступы fitsSystemWindows под системные панели.
+     */
+    @Suppress("DEPRECATION")
+    private fun setVideoFullscreen(on: Boolean) {
+        root.fitsSystemWindows = !on
+        if (on) root.setPadding(0, 0, 0, 0)
+        if (Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (on) {
+                    if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                } else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(!on)
+            window.insetsController?.let {
+                if (on) {
+                    it.hide(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                } else it.show(WindowInsets.Type.systemBars())
+            }
+        } else {
+            window.decorView.systemUiVisibility = if (on) {
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            } else 0
+        }
+        root.requestApplyInsets()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        CookieManager.getInstance().flush() // чтобы вход не терялся, если систему закроет приложение
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -104,7 +158,7 @@ class YouTubeActivity : Activity() {
     @Deprecated("Activity API")
     override fun onBackPressed() {
         when {
-            fullscreen != null -> web.webChromeClient?.onHideCustomView()
+            fullscreen != null -> exitFullscreen()
             web.canGoBack() -> web.goBack()
             else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
